@@ -25,3 +25,5 @@ jobs:
           Remove-Item out/selftest.txt
       - uses: actions/upload-artifact@v4
         with: { name: GameSubTR, path: redeyegamesubtr_kaynak/out }
+      - uses: actions/upload-artifact@v4
+        with: { name: GameSubTR-exe, path: redeyegamesubtr_kaynak/out/GameSubTR.exe }
