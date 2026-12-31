@@ -151,15 +151,15 @@ public partial class MainWindow : Window
                 previous = blocks.Select(x => x.Text).ToHashSet();
 
                 var items = new List<(ScreenText Source, string Turkish)>();
-                foreach (var (text, e) in entries.OrderByDescending(x => x.Value.Last).ToList())
+                foreach (var (text, entry) in entries.OrderByDescending(x => x.Value.Last).ToList())
                 {
                     long hold = Math.Min(1500 + text.Length * 40, 4000);
-                    bool onScreen = now - e.Last < 600;
-                    bool holding = e.Shown != 0 && now - e.Shown < hold;
-                    if (!onScreen && !holding && (e.Shown != 0 || now - e.Last > 6000)) { entries.Remove(text); continue; }
-                    if (!done.TryGetValue(text, out var turkish) || items.Any(i => Overlaps(i.Source, e.Source))) continue;
-                    if (e.Shown == 0) entries[text] = (e.Source, e.Last, now);
-                    items.Add((e.Source, turkish));
+                    bool onScreen = now - entry.Last < 600;
+                    bool holding = entry.Shown != 0 && now - entry.Shown < hold;
+                    if (!onScreen && !holding && (entry.Shown != 0 || now - entry.Last > 6000)) { entries.Remove(text); continue; }
+                    if (!done.TryGetValue(text, out var turkish) || items.Any(i => Overlaps(i.Source, entry.Source))) continue;
+                    if (entry.Shown == 0) entries[text] = (entry.Source, entry.Last, now);
+                    items.Add((entry.Source, turkish));
                 }
                 _overlay?.SetItems(items);
                 await Task.Delay(150, token);
