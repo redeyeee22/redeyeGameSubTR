@@ -1,0 +1,43 @@
+<Window x:Class="GameSubTR.MainWindow"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="GameSub TR" Width="820" Height="580" MinWidth="700" MinHeight="540"
+  Background="#1B2430" WindowStartupLocation="CenterScreen">
+  <Grid Margin="16">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220"/>
+      <ColumnDefinition/>
+    </Grid.ColumnDefinitions>
+    <StackPanel x:Name="Menu">
+      <Button Content="Çeviriyi Başlat (F6)" Click="OnStart"/>
+      <Button Content="Durdur (F6)" Click="OnStop"/>
+      <Button Content="Altyazı Alanını Seç (F9)" Click="OnSelect"/>
+      <Button Content="Overlay Konumunu Ayarla" IsEnabled="False"/>
+      <Button Content="OCR Ayarları" IsEnabled="False"/>
+      <Button Content="Çeviri Ayarları" IsEnabled="False"/>
+      <Button Content="Oyun Profilleri" IsEnabled="False"/>
+      <Button Content="Çeviri Geçmişi" Click="OnHistory"/>
+      <Button Content="Özel Sözlük" Click="OnGlossary"/>
+      <Button Content="Performans Bilgileri" IsEnabled="False"/>
+    </StackPanel>
+    <StackPanel Grid.Column="1" Margin="20,0,0,0" TextElement.Foreground="White">
+      <TextBlock Text="Altyazı görünümü" FontSize="22" Margin="0,0,0,12"/>
+      <Grid Height="180" Background="#3D5266">
+        <Border x:Name="PreviewBox" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                Margin="12" Padding="12,6" CornerRadius="4">
+          <StackPanel>
+            <TextBlock x:Name="English" Text="We have to leave before sunrise." Foreground="#DDDDDD" TextAlignment="Center" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Turkish" Text="Güneş doğmadan gitmeliyiz." Foreground="White" TextAlignment="Center" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+      <TextBlock Text="Yazı boyutu" Margin="0,16,0,4"/>
+      <Slider x:Name="SizeSlider" Minimum="14" Maximum="40" ValueChanged="OnChanged"/>
+      <TextBlock Text="Arka plan koyuluğu" Margin="0,12,0,4"/>
+      <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" ValueChanged="OnChanged"/>
+      <CheckBox x:Name="EnglishCheck" Content="İngilizce metni de göster" Foreground="White" Margin="0,12" Click="OnChanged"/>
+      <Button Content="Ayarları kaydet" Click="OnSave" HorizontalAlignment="Left"/>
+      <TextBlock x:Name="Status" TextWrapping="Wrap" Text="Alanı seçip çeviriyi başlatın."/>
+    </StackPanel>
+  </Grid>
+</Window>
