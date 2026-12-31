@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Threading.Channels;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -114,26 +116,61 @@ public partial class MainWindow : Window
             var translator = _translator ??= await Task.Run(() => new Translator());
             if (run.IsCancellationRequested) return;
             Status.Text = "Çeviri çalışıyor.";
-            string previous = "", logged = "";
-            while (!run.IsCancellationRequested)
+            var queue = Channel.CreateUnbounded<string>();
+            var done = new ConcurrentDictionary<string, string>();
+            var requested = new HashSet<string>();
+            var entries = new Dictionary<string, (ScreenText Source, long Last, long Shown)>();
+            var previous = new HashSet<string>();
+            var token = run.Token;
+            // Çeviri ayrı iş parçacığında: OCR beklemeden okumaya devam eder.
+            var worker = Task.Run(async () =>
             {
-                string text = await ocr.ReadAsync(_settings.X, _settings.Y, _settings.Width, _settings.Height);
-                if (run.IsCancellationRequested) break;
-                if (text == previous) // iki okuma aynıysa çevir
+                await foreach (var text in queue.Reader.ReadAllAsync(token))
                 {
-                    string turkish = text.Length == 0 ? "" : await Task.Run(() => translator.Translate(text));
-                    if (run.IsCancellationRequested) break;
+                    string turkish;
+                    lock (translator) turkish = translator.Translate(text);
                     turkish = UserFiles.ApplyGlossary(turkish);
-                    if (text.Length > 0 && text != logged) UserFiles.Log(logged = text, turkish);
-                    _overlay?.SetText(_settings.ShowEnglish && text.Length > 0 ? text + "\n" + turkish : turkish);
+                    UserFiles.Log(text, turkish);
+                    done[text] = turkish;
                 }
-                previous = text;
-                await Task.Delay(350, run.Token);
+            });
+            while (!token.IsCancellationRequested)
+            {
+                if (worker.IsFaulted) await worker;
+                var blocks = await ocr.ReadAsync(_settings.X, _settings.Y, _settings.Width, _settings.Height);
+                if (token.IsCancellationRequested) break;
+                long now = Environment.TickCount64;
+                foreach (var block in blocks)
+                {
+                    // Noktalamayla biten cümle hemen, diğerleri iki okumada aynıysa çevrilir.
+                    if (!previous.Contains(block.Text) && !".!?…".Contains(block.Text[^1])) continue;
+                    long first = entries.TryGetValue(block.Text, out var old) ? old.Shown : 0;
+                    entries[block.Text] = (block, now, first);
+                    if (requested.Add(block.Text)) queue.Writer.TryWrite(block.Text);
+                }
+                previous = blocks.Select(x => x.Text).ToHashSet();
+
+                var items = new List<(ScreenText Source, string Turkish)>();
+                foreach (var (text, e) in entries.OrderByDescending(x => x.Value.Last).ToList())
+                {
+                    long hold = Math.Min(1500 + text.Length * 40, 4000);
+                    bool onScreen = now - e.Last < 600;
+                    bool holding = e.Shown != 0 && now - e.Shown < hold;
+                    if (!onScreen && !holding && (e.Shown != 0 || now - e.Last > 6000)) { entries.Remove(text); continue; }
+                    if (!done.TryGetValue(text, out var turkish) || items.Any(i => Overlaps(i.Source, e.Source))) continue;
+                    if (e.Shown == 0) entries[text] = (e.Source, e.Last, now);
+                    items.Add((e.Source, turkish));
+                }
+                _overlay?.SetItems(items);
+                await Task.Delay(150, token);
             }
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Status.Text = "Hata: " + ex.Message; if (_run == run) OnStop(this, new()); }
     }
+
+    private static bool Overlaps(ScreenText a, ScreenText b) =>
+        a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
 
     private void OnHistory(object sender, RoutedEventArgs e) => OpenFile(UserFiles.History, "Zaman | İngilizce | Türkçe");
 

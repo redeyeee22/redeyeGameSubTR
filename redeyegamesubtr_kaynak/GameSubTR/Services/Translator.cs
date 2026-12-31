@@ -28,6 +28,7 @@ public sealed class Translator : IDisposable
             _source[c[0]] = (int.Parse(c[1]), double.Parse(c[2], System.Globalization.CultureInfo.InvariantCulture));
         }
         _maxPiece = _source.Keys.Max(k => k.Length);
+        OrtEnv.Instance().DisableTelemetryEvents();
         var options = new SessionOptions { IntraOpNumThreads = Math.Max(1, Environment.ProcessorCount / 2) };
         _encoder = new InferenceSession(Path.Combine(dir, "encoder_model.onnx"), options);
         _decoder = new InferenceSession(Path.Combine(dir, "decoder_model.onnx"), options);

@@ -9,19 +9,17 @@ namespace GameSubTR.Views;
 
 public sealed class Overlay : Window
 {
-    private readonly TextBlock _text = new() { Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
-    private readonly Border _border = new() { Padding = new Thickness(12, 6, 12, 6), HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Hidden };
+    private readonly Canvas _canvas = new();
+    private readonly AppSettings _settings;
 
-    public Overlay(AppSettings s)
+    public Overlay(AppSettings settings)
     {
+        _settings = settings;
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
-        Topmost = true; ShowInTaskbar = false; ShowActivated = false; SizeToContent = SizeToContent.Height;
-        Width = SystemParameters.PrimaryScreenWidth * 0.7;
-        Left = SystemParameters.PrimaryScreenWidth * 0.15;
-        _text.FontSize = s.FontSize;
-        _border.Background = new SolidColorBrush(Colors.Black) { Opacity = s.BackgroundOpacity };
-        _border.Child = _text; Content = _border;
-        SizeChanged += (_, _) => Top = SystemParameters.PrimaryScreenHeight - ActualHeight - 60;
+        Topmost = true; ShowInTaskbar = false; ShowActivated = false;
+        Left = SystemParameters.VirtualScreenLeft; Top = SystemParameters.VirtualScreenTop;
+        Width = SystemParameters.VirtualScreenWidth; Height = SystemParameters.VirtualScreenHeight;
+        Content = _canvas;
         SourceInitialized += (_, _) =>
         {
             var h = new WindowInteropHelper(this).Handle;
@@ -31,9 +29,35 @@ public sealed class Overlay : Window
         };
     }
 
-    public void SetText(string text)
+    public void SetItems(IReadOnlyList<(ScreenText Source, string Turkish)> items)
     {
-        _text.Text = text;
-        _border.Visibility = text.Length == 0 ? Visibility.Hidden : Visibility.Visible;
+        _canvas.Children.Clear();
+        foreach (var (source, turkish) in items)
+        {
+            Point a = _canvas.PointFromScreen(new Point(source.X, source.Y));
+            Point b = _canvas.PointFromScreen(new Point(source.X + source.W, source.Y + source.H));
+            var label = new Border
+            {
+                Padding = new Thickness(8, 2, 8, 2),
+                Background = new SolidColorBrush(Colors.Black) { Opacity = _settings.BackgroundOpacity },
+                Child = new TextBlock
+                {
+                    Text = _settings.ShowEnglish ? source.Text + "\n" + turkish : turkish,
+                    FontSize = _settings.FontSize * 0.8,
+                    Foreground = Brushes.White,
+                    TextWrapping = TextWrapping.Wrap,
+                    TextAlignment = TextAlignment.Center,
+                    MaxWidth = Math.Max(b.X - a.X + 80, 320)
+                }
+            };
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Size size = label.DesiredSize;
+            double left = Math.Max(0, Math.Min((a.X + b.X - size.Width) / 2, _canvas.ActualWidth - size.Width));
+            double top = a.Y - size.Height - 4;
+            if (top < 0) top = b.Y + 4;
+            Canvas.SetLeft(label, left);
+            Canvas.SetTop(label, top);
+            _canvas.Children.Add(label);
+        }
     }
 }
