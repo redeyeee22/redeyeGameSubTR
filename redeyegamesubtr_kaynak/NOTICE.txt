@@ -1,0 +1,3 @@
+Çeviri modeli: Helsinki-NLP/opus-mt-tc-big-en-tr (OPUS-MT, Tiedemann & Thottingal), CC-BY 4.0
+https://creativecommons.org/licenses/by/4.0/ — ONNX int8 biçimine dönüştürülmüştür.
+ONNX Runtime: MIT, (c) Microsoft Corporation

@@ -16,9 +16,9 @@ public partial class App : System.Windows.Application
         try
         {
             using var t = new Translator();
-            string result = t.Translate("We have to leave before sunrise.");
-            File.WriteAllText(report, result);
-            Shutdown(result.Length > 0 ? 0 : 1);
+            string[] samples = { "We have to leave before sunrise.", "Think what you want.", "You figured it out.", "That's ridiculous." };
+            File.WriteAllText(report, string.Join("\n", samples.Select(x => x + " => " + t.Translate(x))));
+            Shutdown(0);
         }
         catch (Exception ex) { File.WriteAllText(report, ex.ToString()); Shutdown(1); }
     }

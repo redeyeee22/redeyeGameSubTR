@@ -6,7 +6,7 @@ out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 subprocess.run(["optimum-cli", "export", "onnx", "--model", "Helsinki-NLP/opus-mt-tc-big-en-tr",
                 "--task", "text2text-generation-with-past", "--no-post-process", "raw"], check=True)
 for n in ("encoder_model.onnx", "decoder_model.onnx", "decoder_with_past_model.onnx"):
-    quantize_dynamic(f"raw/{n}", f"{out}/{n}", weight_type=QuantType.QInt8)
+    quantize_dynamic(f"raw/{n}", f"{out}/{n}", weight_type=QuantType.QInt8, per_channel=True, reduce_range=True)
 shutil.copy("raw/vocab.json", out)
 vocab = json.load(open("raw/vocab.json", encoding="utf-8"))
 sp = spm.SentencePieceProcessor(model_file="raw/source.spm")

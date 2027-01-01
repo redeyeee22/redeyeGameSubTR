@@ -69,8 +69,27 @@ public sealed class Translator : IDisposable
             source.First(v => v.Name == "present" + name["past_key_values".Length..]).AsTensor<float>());
 
     // Model cümle düzeyinde: cümleleri ayrı çevirmek daha hızlı ve önbelleğe uygundur.
-    public string Translate(string text) => string.Join(" ",
-        System.Text.RegularExpressions.Regex.Split(text, @"(?<=[.!?…])\s+").Where(x => x.Length > 0).Select(TranslateSentence));
+    public string Translate(string text)
+    {
+        // Sık OCR hatalarını ve süs işaretlerini temizle.
+        text = text.Replace('’', '\'').Replace('‘', '\'').Replace('|', 'I').Trim(' ', '-', '—', '–', '>', '<', '*', '_');
+        string speaker = ""; // "Bruce: ..." biçiminde isim korunur.
+        var hit = System.Text.RegularExpressions.Regex.Match(text, @"^([A-Z][\w .'-]{0,20}):\s*(.+)$");
+        if (hit.Success) (speaker, text) = (hit.Groups[1].Value + ": ", hit.Groups[2].Value);
+        // Tamamı büyük harf yazıyı model kötü çevirir.
+        if (text.Any(char.IsLetter) && !text.Any(char.IsLower))
+            text = System.Text.RegularExpressions.Regex.Replace(text.ToLowerInvariant(),
+                @"(^|[.!?]\s+)[a-z]|\bi\b", c => c.Value.ToUpperInvariant());
+        return speaker + string.Join(" ", System.Text.RegularExpressions.Regex.Split(text, @"(?<=[.!?])(?<!\.\.)(?<!\b(?:Mr|Mrs|Ms|Dr|St|Lt|Sgt)\.)\s+(?=[A-Z'""])")
+            .Where(x => x.Length > 0).Select(TranslateSentence));
+    }
+
+    private static bool Repeats(List<int> o, int v)
+    {
+        for (int i = 2; i < o.Count; i++)
+            if (o[i - 2] == o[^2] && o[i - 1] == o[^1] && o[i] == v) return true;
+        return false;
+    }
 
     private string TranslateSentence(string text)
     {
@@ -84,7 +103,7 @@ public sealed class Translator : IDisposable
         try
         {
             long token = _pad;
-            while (output.Count < 128)
+            while (output.Count < Math.Min(128, ids.Length * 3 + 10))
             {
                 var session = cross is null || _past is null ? _decoder : _past;
                 var inputs = new List<NamedOnnxValue>();
@@ -105,7 +124,7 @@ public sealed class Translator : IDisposable
                 int last = logits.Dimensions[1] - 1, next = _eos;
                 float max = float.NegativeInfinity;
                 for (int v = 0; v < logits.Dimensions[2]; v++)
-                    if (v != _pad && logits[0, last, v] > max) { max = logits[0, last, v]; next = v; }
+                    if (v != _pad && logits[0, last, v] > max && !Repeats(output, v)) { max = logits[0, last, v]; next = v; }
                 if (next == _eos) break;
                 output.Add(next);
                 token = next;

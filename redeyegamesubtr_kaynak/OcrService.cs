@@ -29,7 +29,7 @@ public sealed class OcrService
         System.Runtime.InteropServices.Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
         shot.UnlockBits(data);
         if (_area == (x, y, width, height) && pixels.AsSpan().SequenceEqual(_pixels.AsSpan())) return _last;
-        double scale = Math.Min(height > 250 ? 1.4 : 2.0, (double)OcrEngine.MaxImageDimension / Math.Max(width, height));
+        double scale = Math.Min(height > 400 ? 1.6 : 2.0, (double)OcrEngine.MaxImageDimension / Math.Max(width, height));
         using var big = new Bitmap(shot, (int)(width * scale), (int)(height * scale));
         using var stream = new MemoryStream();
         big.Save(stream, System.Drawing.Imaging.ImageFormat.Bmp);
@@ -43,13 +43,15 @@ public sealed class OcrService
         {
             if (words.Count == 0) return;
             string text = string.Join(" ", words.Select(w => w.Text));
-            if (text.Count(char.IsLetter) < 2) return;
+            // Arka plandan okunan anlamsız parçaları ele.
+            if (text.Count(char.IsLetter) < 2 || text.IndexOfAny("aeiouyAEIOUY".ToCharArray()) < 0
+                || text.Count(c => char.IsLetterOrDigit(c) || c == ' ') < text.Length * 0.7) return;
             double left = words.Min(w => w.BoundingRect.Left) / scale + x;
             double top = words.Min(w => w.BoundingRect.Top) / scale + y;
             double right = words.Max(w => w.BoundingRect.Right) / scale + x;
             double bottom = words.Max(w => w.BoundingRect.Bottom) / scale + y;
             // Alt alta duran satırlar aynı cümledir.
-            int i = blocks.FindLastIndex(b => top > b.Y && top - (b.Y + b.H) < (bottom - top) * 0.8
+            int i = blocks.FindLastIndex(b => top > b.Y && top - (b.Y + b.H) < (bottom - top) * 1.4
                 && left < b.X + b.W && right > b.X);
             if (i < 0) { blocks.Add(new(text, left, top, right - left, bottom - top)); return; }
             var p = blocks[i];
@@ -60,10 +62,11 @@ public sealed class OcrService
         foreach (var line in result.Lines)
         {
             var words = new List<OcrWord>();
+            double tall = line.Words.Max(w => w.BoundingRect.Height);
             foreach (var word in line.Words)
             {
                 // Büyük boşluk: ayrı seçenek kutusu.
-                if (words.Count > 0 && word.BoundingRect.Left - words[^1].BoundingRect.Right > word.BoundingRect.Height * 2)
+                if (words.Count > 0 && word.BoundingRect.Left - words[^1].BoundingRect.Right > tall * 3)
                 {
                     Add(words);
                     words.Clear();
